@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deepfake Detector - Verify Media Authenticity</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #00fff9;
+            --neon-magenta: #ff006e;
+            --neon-yellow: #ffbe0b;
+            --deep-bg: #0a0e27;
+            --surface: #1a1f3a;
+            --surface-light: #252b48;
+            --text-primary: #e8edf5;
+            --text-secondary: #8892b0;
+            --success: #00ff88;
+            --danger: #ff3366;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            background: var(--deep-bg);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* Animated grid background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(90deg, rgba(0, 255, 249, 0.03) 1px, transparent 1px),
+                linear-gradient(rgba(0, 255, 249, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridScroll 20s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes gridScroll {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+
+        /* Scanline effect */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 100;
+            animation: scanline 8s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(100%); }
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        header {
+            padding: 2rem 0 1rem;
+            border-bottom: 2px solid rgba(0, 255, 249, 0.2);
+            margin-bottom: 3rem;
+            animation: slideDown 0.8s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta), var(--neon-yellow));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 30px rgba(0, 255, 249, 0.3);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { filter: drop-shadow(0 0 10px rgba(0, 255, 249, 0.4)); }
+            to { filter: drop-shadow(0 0 20px rgba(255, 0, 110, 0.6)); }
+        }
+
+        .tagline {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+        }
+
+        /* Main Content Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 3rem;
+            animation: fadeIn 1s ease-out 0.3s both;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Upload Section */
+        .upload-section {
+            background: var(--surface);
+            border: 2px solid rgba(0, 255, 249, 0.3);
+            border-radius: 12px;
+            padding: 2rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .upload-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(0, 255, 249, 0.1) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .upload-section:hover::before {
+            opacity: 1;
+        }
+
+        .upload-section:hover {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 30px rgba(0, 255, 249, 0.2);
+        }
+
+        .section-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            color: var(--neon-cyan);
+            margin-bottom: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .drop-zone {
+            border: 3px dashed rgba(0, 255, 249, 0.4);
+            border-radius: 8px;
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(0, 255, 249, 0.02);
+            position: relative;
+        }
+
+        .drop-zone:hover {
+            border-color: var(--neon-cyan);
+            background: rgba(0, 255, 249, 0.05);
+            transform: scale(1.02);
+        }
+
+        .drop-zone.dragover {
+            border-color: var(--neon-magenta);
+            background: rgba(255, 0, 110, 0.1);
+            border-style: solid;
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .upload-text {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-hint {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            opacity: 0.7;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
+            border: none;
+            color: var(--deep-bg);
+            padding: 1rem 2.5rem;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 255, 249, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Preview Section */
+        .preview-section {
+            background: var(--surface);
+            border: 2px solid rgba(255, 0, 110, 0.3);
+            border-radius: 12px;
+            padding: 2rem;
+            min-height: 500px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .preview-container img,
+        .preview-container video {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 8px;
+        }
+
+        .preview-placeholder {
+            text-align: center;
+            color: var(--text-secondary);
+            opacity: 0.5;
+        }
+
+        /* Analysis Section */
+        .analysis-section {
+            grid-column: 1 / -1;
+            background: var(--surface);
+            border: 2px solid rgba(255, 190, 11, 0.3);
+            border-radius: 12px;
+            padding: 2rem;
+            animation: fadeIn 1s ease-out 0.6s both;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .result-card {
+            background: var(--surface-light);
+            border: 1px solid rgba(0, 255, 249, 0.2);
+            border-radius: 8px;
+            padding: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .result-card:hover {
+            border-color: var(--neon-cyan);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 255, 249, 0.2);
+        }
+
+        .result-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.5rem;
+        }
+
+        .result-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--neon-cyan);
+        }
+
+        .result-value.authentic {
+            color: var(--success);
+        }
+
+        .result-value.fake {
+            color: var(--danger);
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            margin-top: 1rem;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+            border-radius: 4px;
+            transition: width 1s ease;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 4px solid rgba(0, 255, 249, 0.1);
+            border-top: 4px solid var(--neon-cyan);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 2rem auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Info Section */
+        .info-section {
+            background: var(--surface);
+            border: 2px solid rgba(0, 255, 249, 0.2);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 3rem;
+            animation: fadeIn 1s ease-out 0.9s both;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-top: 1.5rem;
+        }
+
+        .info-item h3 {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--neon-yellow);
+            margin-bottom: 0.5rem;
+            font-size: 1.1rem;
+        }
+
+        .info-item p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 2rem 0;
+            border-top: 2px solid rgba(0, 255, 249, 0.2);
+            margin-top: 3rem;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .analysis-section {
+                grid-column: 1;
+            }
+
+            .tagline {
+                font-size: 0.9rem;
+            }
+        }
+
+        /* Hidden class */
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Deepfake Detector</h1>
+            <p class="tagline">AI-Powered Media Authenticity Verification</p>
+        </header>
+
+        <div class="main-grid">
+            <!-- Upload Section -->
+            <div class="upload-section">
+                <h2 class="section-title">Upload Media</h2>
+                <div class="drop-zone" id="dropZone">
+                    <div class="upload-icon">📸</div>
+                    <p class="upload-text">Drag & drop your image or video</p>
+                    <p class="upload-hint">or click to browse</p>
+                </div>
+                <input type="file" id="fileInput" accept="image/*,video/*">
+                <button class="btn" id="analyzeBtn" disabled>Analyze Media</button>
+            </div>
+
+            <!-- Preview Section -->
+            <div class="preview-section">
+                <h2 class="section-title">Media Preview</h2>
+                <div class="preview-container" id="previewContainer">
+                    <div class="preview-placeholder">
+                        <p>No media loaded</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analysis Section -->
+        <div class="analysis-section hidden" id="analysisSection">
+            <h2 class="section-title">Analysis Results</h2>
+            <div id="loadingSpinner" class="hidden">
+                <div class="spinner"></div>
+                <p style="text-align: center; color: var(--text-secondary); margin-top: 1rem;">
+                    Analyzing media authenticity...
+                </p>
+            </div>
+            <div class="results-grid" id="resultsGrid"></div>
+        </div>
+
+        <!-- Info Section -->
+        <div class="info-section">
+            <h2 class="section-title">How It Works</h2>
+            <div class="info-grid">
+                <div class="info-item">
+                    <h3>🔍 Deep Learning Analysis</h3>
+                    <p>Advanced neural networks trained on millions of authentic and manipulated images to detect subtle inconsistencies.</p>
+                </div>
+                <div class="info-item">
+                    <h3>🌡️ Thermal Mapping</h3>
+                    <p>Analyzes heat signatures and skin tone variations that deepfake algorithms struggle to replicate accurately.</p>
+                </div>
+                <div class="info-item">
+                    <h3>⚡ Real-Time Processing</h3>
+                    <p>Fast analysis using optimized models, providing results in seconds with confidence scores for each detection.</p>
+                </div>
+                <div class="info-item">
+                    <h3>🎯 Multi-Factor Verification</h3>
+                    <p>Combines multiple detection methods including facial artifacts, compression analysis, and temporal coherence.</p>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>&copy; 2026 Deepfake Detector • Built with AI-powered detection technology</p>
+        </footer>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const previewContainer = document.getElementById('previewContainer');
+        const analysisSection = document.getElementById('analysisSection');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const resultsGrid = document.getElementById('resultsGrid');
+
+        let currentFile = null;
+
+        // Drop zone click
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        // Drag and drop handlers
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        // Handle file upload
+        function handleFile(file) {
+            if (!file.type.match('image.*') && !file.type.match('video.*')) {
+                alert('Please upload an image or video file');
+                return;
+            }
+
+            currentFile = file;
+            analyzeBtn.disabled = false;
+
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const isVideo = file.type.match('video.*');
+                previewContainer.innerHTML = isVideo
+                    ? `<video src="${e.target.result}" controls></video>`
+                    : `<img src="${e.target.result}" alt="Preview">`;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Analyze button click
+        analyzeBtn.addEventListener('click', async () => {
+            if (!currentFile) return;
+
+            analysisSection.classList.remove('hidden');
+            loadingSpinner.classList.remove('hidden');
+            resultsGrid.innerHTML = '';
+
+            // Scroll to results
+            analysisSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            // Simulate analysis (replace with actual API call)
+            await simulateAnalysis();
+        });
+
+        async function simulateAnalysis() {
+            // Simulate processing time
+            await new Promise(resolve => setTimeout(resolve, 2500));
+
+            loadingSpinner.classList.add('hidden');
+
+            // Generate mock results (replace with actual API response)
+            const authenticity = Math.random() > 0.5;
+            const confidence = 75 + Math.random() * 20; // 75-95%
+            const thermalScore = 70 + Math.random() * 25; // 70-95%
+            const facialConsistency = 80 + Math.random() * 15; // 80-95%
+
+            const results = [
+                {
+                    label: 'Verdict',
+                    value: authenticity ? 'AUTHENTIC' : 'DEEPFAKE',
+                    className: authenticity ? 'authentic' : 'fake'
+                },
+                {
+                    label: 'Overall Confidence',
+                    value: `${confidence.toFixed(1)}%`,
+                    bar: confidence
+                },
+                {
+                    label: 'Thermal Analysis',
+                    value: `${thermalScore.toFixed(1)}%`,
+                    bar: thermalScore
+                },
+                {
+                    label: 'Facial Consistency',
+                    value: `${facialConsistency.toFixed(1)}%`,
+                    bar: facialConsistency
+                }
+            ];
+
+            resultsGrid.innerHTML = results.map(result => `
+                <div class="result-card">
+                    <div class="result-label">${result.label}</div>
+                    <div class="result-value ${result.className || ''}">${result.value}</div>
+                    ${result.bar ? `
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" style="width: ${result.bar}%"></div>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        // Add keyboard shortcut for file selection
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'u') {
+                e.preventDefault();
+                fileInput.click();
+            }
+        });
+    </script>
+</body>
+</html>
